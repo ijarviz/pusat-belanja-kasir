@@ -36,6 +36,11 @@ export type TransactionProduct = {
 
   productId?: string
 
+  // SKU produk / varian saat ini, diisi getTransactions() dari tabel
+  // products / product_variants (tidak tersimpan di JSON transaksi).
+  sku?: string | null
+  variantSku?: string | null
+
   availableStock?: number
 
   snapshot?: {

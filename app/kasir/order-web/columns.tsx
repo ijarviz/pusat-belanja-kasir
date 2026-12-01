@@ -237,6 +237,11 @@ export function getColumns(
                         </span>
                       </div>
                     )}
+                    {(p.variantSku || p.sku) && (
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        SKU: {p.variantSku || p.sku}
+                      </div>
+                    )}
                   </div>
                   <div className="font-medium">
                     {p.qty}x

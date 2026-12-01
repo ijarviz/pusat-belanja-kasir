@@ -44,6 +44,9 @@ import {
 } from "next/navigation"
 
 import { DateRangePicker } from "@/components/date-range-picker"
+import { DownloadDataButton } from "@/components/download-data-button"
+import { penjualanExport } from "@/lib/transactions/export"
+import type { Transaction } from "@/lib/transactions/types"
 import { DateRange } from "react-day-picker"
 import { format } from "date-fns"
 
@@ -688,10 +691,25 @@ export function DataTable<TData>({
 
         {/* DATE */}
 
-        <DateRangePicker
-          date={dateRange}
-          setDate={handleDateChange}
-        />
+        <div className="flex items-center gap-2">
+          <DateRangePicker
+            date={dateRange}
+            setDate={handleDateChange}
+          />
+
+          <DownloadDataButton
+            getTable={() =>
+              penjualanExport(
+                table
+                  .getPrePaginationRowModel()
+                  .rows.map(
+                    (row) =>
+                      row.original as unknown as Transaction
+                  )
+              )
+            }
+          />
+        </div>
 
       </div>
 

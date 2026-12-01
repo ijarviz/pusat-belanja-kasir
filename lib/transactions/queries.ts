@@ -67,6 +67,56 @@ async function attachDestinationAreas(
 }
 
 /*
+ * SKU produk & varian untuk kolom Items dan Download Data. JSON `products`
+ * transaksi tidak menyimpan SKU, jadi diambil dari products /
+ * product_variants (SKU saat ini; produk yang sudah dihapus tampil "-").
+ */
+async function attachProductSkus(
+  transactions: Transaction[]
+): Promise<Transaction[]> {
+  const productIds = new Set<string>()
+  const variantIds = new Set<string>()
+
+  for (const transaction of transactions) {
+    for (const product of transaction.products ?? []) {
+      if (product.productId) productIds.add(String(product.productId))
+      if (product.variantId) variantIds.add(String(product.variantId))
+    }
+  }
+
+  const [productRows, variantRows] = await Promise.all([
+    productIds.size
+      ? query<{ id: string; sku: string | null }>(
+          "SELECT id, sku FROM products WHERE id IN (?)",
+          [[...productIds]]
+        )
+      : Promise.resolve([] as { id: string; sku: string | null }[]),
+    variantIds.size
+      ? query<{ id: string; sku: string | null }>(
+          "SELECT id, sku FROM product_variants WHERE id IN (?)",
+          [[...variantIds]]
+        )
+      : Promise.resolve([] as { id: string; sku: string | null }[]),
+  ])
+
+  const productSku = new Map(productRows.map((r) => [String(r.id), r.sku]))
+  const variantSku = new Map(variantRows.map((r) => [String(r.id), r.sku]))
+
+  return transactions.map((transaction) => ({
+    ...transaction,
+    products: (transaction.products ?? []).map((product) => ({
+      ...product,
+      sku: product.productId
+        ? productSku.get(String(product.productId)) ?? null
+        : null,
+      variantSku: product.variantId
+        ? variantSku.get(String(product.variantId)) ?? null
+        : null,
+    })),
+  }))
+}
+
+/*
  * Kolom JSON `products` disimpan sebagai teks di MariaDB.
  */
 export function normalizeTransaction(row: Row): TransactionRow {
@@ -104,8 +154,10 @@ export async function getTransactions(
     throw error
   }
 
+  let withAreas: Transaction[]
+
   try {
-    return await attachDestinationAreas(transactions)
+    withAreas = await attachDestinationAreas(transactions)
   } catch (error) {
     console.error(
       "[getTransactions] area error:",
@@ -113,6 +165,14 @@ export async function getTransactions(
     )
 
     throw error
+  }
+
+  try {
+    return await attachProductSkus(withAreas)
+  } catch (error) {
+    // SKU hanya pelengkap tampilan: jangan gagalkan halaman.
+    console.error("[getTransactions] sku error:", error)
+    return withAreas
   }
 }
 
